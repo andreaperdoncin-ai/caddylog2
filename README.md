@@ -1,4 +1,4 @@
-# Caddy Log v2.5
+# Caddy Log v2.6
 
 Caddy Log è un'applicazione Flutter progettata per il monitoraggio completo dei costi e dei consumi del proprio veicolo. Supporta la gestione di ricariche elettriche (domestiche e pubbliche), rifornimenti di carburante e altre spese ricorrenti o straordinarie.
 
@@ -13,7 +13,7 @@ Caddy Log è un'applicazione Flutter progettata per il monitoraggio completo dei
     *   **Autostrada**: Inserimento rapido con competenza mensile.
     *   **Assicurazione & Bollo**: Calcolo automatico della scadenza annuale (+1 anno).
     *   **Tagliando**: Logica di intervallo per spalmare i costi tra l'acquisto o il tagliando precedente e quello attuale.
-*   **Statistiche Annuali**: Grafici dettagliati sui trend di consumo, ripartizione delle spese globali e divisione per gestori pubblici.
+*   **Statistiche Annuali**: Grafici dettagliati sui trend di consumo, ripartizione delle spese globali (assicurazione, bollo e altre spese con periodo di validità ripartite per competenza) e divisione per gestori pubblici.
 *   **Interfaccia Intuitiva**: Supporto per gesti swipe per la modifica (sinistra -> destra) e l'eliminazione (destra -> sinistra) rapida dei record.
 *   **Sincronizzazione Cloud**: Integrazione con Firebase Firestore per la persistenza dei dati in tempo reale.
 
