@@ -16,7 +16,6 @@ class _StatisticsViewState extends State<StatisticsView> {
   int _selectedYear = DateTime.now().year;
 
   final List<String> _monthLabels = ['G', 'F', 'M', 'A', 'M', 'G', 'L', 'A', 'S', 'O', 'N', 'D'];
-  final List<String> _fullMonthLabels = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 
   void _changeYear(int increment) {
     setState(() {
@@ -77,7 +76,6 @@ class _StatisticsViewState extends State<StatisticsView> {
           List<double> autostradaPerMonth = List.filled(12, 0.0);
 
           Map<String, double> providerKwh = {};
-          double totalPubKwh = 0.0; // Ci serve per calcolare le percentuali assolute
 
           for (var r in yearRecords) {
             final monthIdx = (r['date'] as DateTime).month - 1;
@@ -86,7 +84,6 @@ class _StatisticsViewState extends State<StatisticsView> {
               final kwh = (r['kwh'] as num?)?.toDouble() ?? 0.0;
               if (r['type'] == 'Pubblica') {
                 pubKwhPerMonth[monthIdx] += kwh;
-                totalPubKwh += kwh;
                 final provider = r['provider'] as String? ?? 'Sconosciuto';
                 providerKwh[provider] = (providerKwh[provider] ?? 0.0) + kwh;
               } else {

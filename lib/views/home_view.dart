@@ -104,36 +104,8 @@ class _HomeViewState extends State<HomeView> {
 
               const SizedBox(height: 40),
 
-              // Sezione Grafico Consumi Elettrici (Torta)
-              const Text('Consumi Elettrici', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 120,
-                    height: 120,
-                    child: CustomPaint(
-                      painter: PieChartPainter(
-                          casaKwh,
-                          pubKwh,
-                          Colors.green,
-                          Colors.blue,
-                          Theme.of(context).colorScheme.surfaceContainerHighest
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 32),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildPieLegend('Casa', casaKwh, Colors.green),
-                      const SizedBox(height: 16),
-                      _buildPieLegend('Pubblica', pubKwh, Colors.blue),
-                    ],
-                  ),
-                ],
-              ),
+              // Sezione Consumi Elettrici: barra Casa/Pubblica + dettaglio costi
+              _buildElectricSection(context, casaKwh, casaCost, pubKwh, pubCost),
 
               const SizedBox(height: 80),
             ],
@@ -213,61 +185,95 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  // Legenda per il grafico a torta
-  Widget _buildPieLegend(String label, double value, Color color) {
-    return Row(
+  // Sezione "Consumi Elettrici": totale, barra divisa Casa/Pubblica e dettaglio per tipo
+  Widget _buildElectricSection(BuildContext context, double casaKwh, double casaCost, double pubKwh, double pubCost) {
+    final totalKwh = casaKwh + pubKwh;
+    final totalCost = casaCost + pubCost;
+    final emptyColor = Theme.of(context).colorScheme.surfaceContainerHighest;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(width: 16, height: 16, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
           children: [
-            Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-            Text('${fmtNum(value, 1)} kWh', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            const Text('Consumi Elettrici', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Spacer(),
+            Text('${fmtNum(totalKwh, 0)} kWh', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (totalKwh == 0)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Nessuna ricarica in questo mese.', style: TextStyle(color: Colors.grey)),
+          )
+        else ...[
+          // Barra divisa in proporzione ai kWh
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 16,
+              child: Row(
+                children: [
+                  if (casaKwh > 0) Expanded(flex: (casaKwh * 100).round(), child: Container(color: Colors.green)),
+                  if (casaKwh > 0 && pubKwh > 0) Container(width: 2, color: emptyColor),
+                  if (pubKwh > 0) Expanded(flex: (pubKwh * 100).round(), child: Container(color: Colors.blue)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text('Casa ${fmtNum(casaKwh / totalKwh * 100, 0)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green)),
+              const Spacer(),
+              Text('Pubblica ${fmtNum(pubKwh / totalKwh * 100, 0)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blue)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildElectricRow('Casa', casaKwh, casaCost, Colors.green),
+          const SizedBox(height: 12),
+          _buildElectricRow('Pubblica', pubKwh, pubCost, Colors.blue),
+          const Divider(height: 28),
+          Row(
+            children: [
+              const Text('Media del mese', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
+              const Spacer(),
+              Text('${fmtEur(totalCost / totalKwh)}/kWh', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildElectricRow(String label, double kwh, double cost, Color color) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              Text(kwh > 0 ? 'media ${fmtEur(cost / kwh)}/kWh' : 'nessuna ricarica',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text('${fmtNum(kwh, 1)} kWh', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            Text(fmtEur(cost), style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ],
         ),
       ],
     );
   }
-}
-
-// Disegnatore custom per il grafico a torta
-class PieChartPainter extends CustomPainter {
-  final double casaKwh;
-  final double pubKwh;
-  final Color casaColor;
-  final Color pubColor;
-  final Color emptyColor;
-
-  PieChartPainter(this.casaKwh, this.pubKwh, this.casaColor, this.pubColor, this.emptyColor);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = min(size.width / 2, size.height / 2);
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    final total = casaKwh + pubKwh;
-
-    // Se non ci sono consumi, disegna un cerchio grigio
-    if (total == 0) {
-      paint.color = emptyColor;
-      canvas.drawCircle(center, radius, paint);
-      return;
-    }
-
-    // Disegna lo spicchio Casa
-    final casaAngle = (casaKwh / total) * 2 * pi;
-    paint.color = casaColor;
-    canvas.drawArc(rect, -pi / 2, casaAngle, true, paint);
-
-    // Disegna lo spicchio Pubblica (inizia dove finisce Casa)
-    final pubAngle = (pubKwh / total) * 2 * pi;
-    paint.color = pubColor;
-    canvas.drawArc(rect, -pi / 2 + casaAngle, pubAngle, true, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

@@ -8,9 +8,7 @@ import 'state/app_state.dart';
 import 'widgets/add_expense_sheet.dart';
 import 'views/settings_view.dart';
 import 'views/home_view.dart';
-import 'views/electric_view.dart';
-import 'views/fuel_view.dart';
-import 'views/other_expenses_view.dart';
+import 'views/expenses_view.dart';
 import 'views/statistics_view.dart';
 
 void main() async {
@@ -65,19 +63,17 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Pagine temporanee in attesa di essere ricostruite
     final List<Widget> pages = [
       HomeView(appState: _appState),
-      ElectricView(appState: _appState),
-      FuelView(appState: _appState),
-      OtherExpensesView(appState: _appState),
+      ExpensesView(appState: _appState),
       StatisticsView(appState: _appState),
       SettingsView(appState: _appState),
     ];
 
     return Scaffold(
       body: pages[_currentIndex],
-      floatingActionButton: FloatingActionButton(
+      // Il pulsante "+" compare solo nella Home
+      floatingActionButton: _currentIndex != 0 ? null : FloatingActionButton(
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
         elevation: 4,
@@ -98,15 +94,13 @@ class _MainScreenState extends State<MainScreen> {
         selectedItemColor: Theme.of(context).colorScheme.primary,
         unselectedItemColor: Colors.grey,
         showUnselectedLabels: true,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
+        selectedFontSize: 12,
+        unselectedFontSize: 12,
         onTap: (index) => setState(() => _currentIndex = index),
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.bolt), label: 'Elettrico'),
-          BottomNavigationBarItem(icon: Icon(Icons.local_gas_station), label: 'Benzina'),
           BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Spese'),
-          BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Stat.'),
+          BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Statistiche'),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Opzioni'),
         ],
       ),

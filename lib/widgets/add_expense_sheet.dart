@@ -178,25 +178,18 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
       children: [
         const Text('Cosa vuoi aggiungere?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 24),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 1.3,
-          children: [
-            _buildMenuCard('Ricarica\nCasa', Icons.home, Colors.green, ActionType.casa),
-            _buildMenuCard('Ricarica\nPubblica', Icons.ev_station, Colors.blue, ActionType.pubblica),
-            _buildMenuCard('Rifornimento\nBenzina', Icons.local_gas_station, Colors.orange, ActionType.benzina),
-            _buildMenuCard('Altre\nSpese', Icons.receipt_long, Colors.purple, ActionType.spese),
-          ],
-        ),
+        _buildMenuCard('Ricarica Casa', '${fmtEur(widget.appState.homePrice)}/kWh', Icons.home, Colors.green, ActionType.casa),
+        const SizedBox(height: 12),
+        _buildMenuCard('Ricarica Pubblica', widget.appState.providers.map((p) => p['name']).join(', '), Icons.ev_station, Colors.blue, ActionType.pubblica),
+        const SizedBox(height: 12),
+        _buildMenuCard('Rifornimento Benzina', 'Importo pagato e prezzo al litro', Icons.local_gas_station, Colors.orange, ActionType.benzina),
+        const SizedBox(height: 12),
+        _buildMenuCard('Altre Spese', widget.appState.expenseCategories.map((c) => c['name']).join(', '), Icons.receipt_long, Colors.purple, ActionType.spese),
       ],
     );
   }
 
-  Widget _buildMenuCard(String title, IconData icon, MaterialColor color, ActionType action) {
+  Widget _buildMenuCard(String title, String subtitle, IconData icon, MaterialColor color, ActionType action) {
     return InkWell(
       onTap: () {
         setState(() {
@@ -216,21 +209,34 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           }
         });
       },
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
+        width: double.infinity,
         decoration: BoxDecoration(
-          color: color.shade100.withOpacity(0.4),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: color.shade200, width: 2),
+          color: color.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withOpacity(0.5), width: 1.5),
         ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
           children: [
-            Icon(icon, size: 32, color: color.shade700),
-            const Spacer(),
-            Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color.shade900, height: 1.2)),
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: color.withOpacity(0.2),
+              child: Icon(icon, size: 24, color: color.shade300),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: color.shade300),
           ],
         ),
       ),
@@ -249,6 +255,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             _buildNumberField('kWh Erogati', _kwhCtrl, autofocus: true),
             const SizedBox(height: 16),
             _buildNumberField('Costo Stimato (€/kWh)', _kwPriceCtrl),
+            const SizedBox(height: 8),
+            _buildDateSelector(),
           ],
         );
         break;
@@ -277,16 +285,24 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 Expanded(child: _buildNumberField('€/kWh', _kwPriceCtrl)),
               ],
             ),
+            const SizedBox(height: 8),
+            _buildDateSelector(),
           ],
         );
         break;
       case ActionType.benzina:
         title = 'Rifornimento';
-        formFields = Row(
+        formFields = Column(
           children: [
-            Expanded(child: _buildNumberField('Totale (€)', _fuelTotalCostCtrl, autofocus: true)),
-            const SizedBox(width: 16),
-            Expanded(child: _buildNumberField('€/Litro', _literPriceCtrl)),
+            Row(
+              children: [
+                Expanded(child: _buildNumberField('Totale (€)', _fuelTotalCostCtrl, autofocus: true)),
+                const SizedBox(width: 16),
+                Expanded(child: _buildNumberField('€/Litro', _literPriceCtrl)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _buildDateSelector(),
           ],
         );
         break;
@@ -391,13 +407,17 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   }
 
   Widget _buildDateSelector() {
+    final now = DateTime.now();
+    final isToday = _selectedDate.year == now.year && _selectedDate.month == now.month && _selectedDate.day == now.day;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text('Data: ${DateFormat('dd/MM/yyyy').format(_selectedDate)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      title: Text('Data: ${DateFormat('dd/MM/yyyy').format(_selectedDate)}${isToday ? ' (oggi)' : ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      subtitle: const Text('Tocca per cambiarla', style: TextStyle(fontSize: 12, color: Colors.grey)),
       trailing: const Icon(Icons.calendar_today),
       onTap: () async {
-        final d = await showDatePicker(context: context, initialDate: _selectedDate, firstDate: DateTime(2020), lastDate: DateTime.now(), locale: const Locale("it", "IT"));
-        if (d != null) setState(() => _selectedDate = d);
+        final d = await showDatePicker(context: context, initialDate: _selectedDate, firstDate: DateTime(2020), lastDate: now, locale: const Locale("it", "IT"));
+        // Mantiene l'ora originale, così l'ordine dei record nello stesso giorno resta naturale
+        if (d != null) setState(() => _selectedDate = DateTime(d.year, d.month, d.day, _selectedDate.hour, _selectedDate.minute, _selectedDate.second));
       },
     );
   }
