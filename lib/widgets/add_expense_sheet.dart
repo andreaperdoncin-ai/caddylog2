@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../state/app_state.dart';
+import '../utils/numbers.dart';
 
 enum AddStep { menu, form }
 enum ActionType { casa, pubblica, benzina, spese }
@@ -29,21 +30,25 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   // Controller Elettrico
   final _kwhCtrl = TextEditingController();
-  final _kwPriceCtrl = TextEditingController(text: '0.40');
+  final _kwPriceCtrl = TextEditingController();
   String? _selectedProvider;
 
   // Controller Benzina
   final _fuelTotalCostCtrl = TextEditingController();
-  final _literPriceCtrl = TextEditingController(text: '1.80');
+  final _literPriceCtrl = TextEditingController(text: '1,80');
 
   // Controller Spese
   final _totalCostCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   String? _selectedExpenseCategory;
 
+  // Messaggio mostrato se i valori inseriti non sono validi
+  String? _error;
+
   @override
   void initState() {
     super.initState();
+    _kwPriceCtrl.text = fmtInput(widget.appState.homePrice, minDecimals: 2);
 
     if (widget.appState.providers.isNotEmpty) {
       _selectedProvider = widget.appState.providers.first['name'] as String;
@@ -63,18 +68,21 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           _selectedAction = ActionType.casa;
         } else {
           _selectedAction = ActionType.pubblica;
-          _selectedProvider = r['provider'] as String?;
+          final prov = r['provider'] as String?;
+          // Se il gestore non esiste più nelle opzioni, evita il crash del menu a tendina
+          _selectedProvider = widget.appState.providers.any((p) => p['name'] == prov) ? prov : null;
         }
-        _kwhCtrl.text = r['kwh'].toString();
-        _kwPriceCtrl.text = (r['totalCost'] / r['kwh']).toStringAsFixed(2);
+        final kwh = (r['kwh'] as num?) ?? 0;
+        _kwhCtrl.text = fmtInput(kwh);
+        if (kwh > 0) _kwPriceCtrl.text = fmtInput(r['totalCost'] / kwh, minDecimals: 2);
       } else if (r['category'] == 'carburante') {
         _selectedAction = ActionType.benzina;
-        _fuelTotalCostCtrl.text = r['totalCost'].toStringAsFixed(2);
-        _literPriceCtrl.text = (r['totalCost'] / (r['liters'] ?? 1)).toStringAsFixed(2);
+        _fuelTotalCostCtrl.text = fmtInput(r['totalCost'], minDecimals: 2, maxDecimals: 2);
+        _literPriceCtrl.text = fmtInput(r['totalCost'] / (r['liters'] ?? 1), minDecimals: 2);
       } else {
         _selectedAction = ActionType.spese;
         _selectedExpenseCategory = r['category'] as String?;
-        _totalCostCtrl.text = r['totalCost'].toString();
+        _totalCostCtrl.text = fmtInput(r['totalCost'], minDecimals: 2, maxDecimals: 2);
         _notesCtrl.text = r['notes'] ?? '';
         if (r['startDate'] != null) _startDate = DateTime.parse(r['startDate']);
         if (r['endDate'] != null) _endDate = DateTime.parse(r['endDate']);
@@ -91,9 +99,12 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
     try {
       if (_selectedAction == ActionType.casa || _selectedAction == ActionType.pubblica) {
-        double kwh = double.tryParse(_kwhCtrl.text.replaceAll(',', '.')) ?? 0;
-        double price = double.tryParse(_kwPriceCtrl.text.replaceAll(',', '.')) ?? 0;
-        if (kwh <= 0) return;
+        double kwh = parseNumber(_kwhCtrl.text) ?? 0;
+        double price = parseNumber(_kwPriceCtrl.text) ?? 0;
+        if (kwh <= 0 || price <= 0) {
+          setState(() => _error = 'Controlla kWh e prezzo (es. 12,5 e 0,40)');
+          return;
+        }
 
         record['category'] = 'ricarica';
         record['kwh'] = kwh;
@@ -108,17 +119,23 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         }
 
       } else if (_selectedAction == ActionType.benzina) {
-        double total = double.tryParse(_fuelTotalCostCtrl.text.replaceAll(',', '.')) ?? 0;
-        double price = double.tryParse(_literPriceCtrl.text.replaceAll(',', '.')) ?? 0;
-        if (total <= 0 || price <= 0) return;
+        double total = parseNumber(_fuelTotalCostCtrl.text) ?? 0;
+        double price = parseNumber(_literPriceCtrl.text) ?? 0;
+        if (total <= 0 || price <= 0) {
+          setState(() => _error = 'Controlla totale e prezzo al litro (es. 40 e 1,85)');
+          return;
+        }
 
         record['category'] = 'carburante';
         record['totalCost'] = total;
         record['liters'] = total / price;
 
       } else if (_selectedAction == ActionType.spese) {
-        double total = double.tryParse(_totalCostCtrl.text.replaceAll(',', '.')) ?? 0;
-        if (total <= 0) return;
+        double total = parseNumber(_totalCostCtrl.text) ?? 0;
+        if (total <= 0) {
+          setState(() => _error = 'Controlla il costo totale (es. 94,20)');
+          return;
+        }
 
         record['category'] = _selectedExpenseCategory ?? 'Altro';
         record['totalCost'] = total;
@@ -185,15 +202,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         setState(() {
           _selectedAction = action;
           _currentStep = AddStep.form;
+          _error = null;
           // Imposta i prezzi di default in base all'azione
           if (action == ActionType.casa) {
-            _kwPriceCtrl.text = "0.40";
+            _kwPriceCtrl.text = fmtInput(widget.appState.homePrice, minDecimals: 2);
           } else if (action == ActionType.pubblica) {
             final prov = widget.appState.providers.firstWhere(
                 (p) => p['name'] == _selectedProvider,
                 orElse: () => {'defaultPrice': 0.0});
             if (prov['defaultPrice'] > 0) {
-              _kwPriceCtrl.text = prov['defaultPrice'].toStringAsFixed(2);
+              _kwPriceCtrl.text = fmtInput(prov['defaultPrice'], minDecimals: 2);
             }
           }
         });
@@ -247,7 +265,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 setState(() {
                   _selectedProvider = val;
                   final prov = widget.appState.providers.firstWhere((p) => p['name'] == val, orElse: () => {'defaultPrice': 0.0});
-                  if (prov['defaultPrice'] > 0) _kwPriceCtrl.text = prov['defaultPrice'].toStringAsFixed(2);
+                  if (prov['defaultPrice'] > 0) _kwPriceCtrl.text = fmtInput(prov['defaultPrice'], minDecimals: 2);
                 });
               },
             ),
@@ -331,7 +349,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 icon: const Icon(Icons.arrow_back),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _currentStep = AddStep.menu),
+                onPressed: () => setState(() {
+                  _currentStep = AddStep.menu;
+                  _error = null;
+                }),
               ),
               const SizedBox(width: 16),
             ],
@@ -340,6 +361,10 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         ),
         const SizedBox(height: 24),
         formFields,
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold)),
+        ],
         const SizedBox(height: 24),
         SizedBox(
           width: double.infinity,

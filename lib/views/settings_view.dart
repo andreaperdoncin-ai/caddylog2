@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:file_selector/file_selector.dart';
 import '../state/app_state.dart';
+import '../utils/numbers.dart';
 
 class SettingsView extends StatefulWidget {
   final AppState appState;
@@ -12,13 +12,46 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  final _homePriceCtrl = TextEditingController(text: '0.40');
+  // Dialog per modificare la tariffa della ricarica a casa
+  void _showHomePriceDialog() {
+    final priceCtrl = TextEditingController(text: fmtInput(widget.appState.homePrice, minDecimals: 2));
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Ricarica Casa', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: priceCtrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Tariffa predefinita (€/kWh)',
+            prefixText: '€ ',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ANNULLA')),
+          FilledButton(
+            onPressed: () {
+              final price = parseNumber(priceCtrl.text) ?? 0.0;
+              if (price <= 0) return;
+              widget.appState.updateHomePrice(price);
+              Navigator.pop(ctx);
+            },
+            child: const Text('SALVA'),
+          ),
+        ],
+      ),
+    );
+  }
 
   // Dialog per aggiungere o modificare un gestore pubblico
   void _showProviderDialog({Map<String, dynamic>? provider}) {
     final isEditing = provider != null;
     final nameCtrl = TextEditingController(text: isEditing ? provider['name'] : '');
-    final priceCtrl = TextEditingController(text: isEditing ? (provider['defaultPrice'] as num).toStringAsFixed(2) : '');
+    final priceCtrl = TextEditingController(text: isEditing ? fmtInput(provider['defaultPrice'] as num, minDecimals: 2) : '');
 
     showDialog(
       context: context,
@@ -53,7 +86,7 @@ class _SettingsViewState extends State<SettingsView> {
           FilledButton(
             onPressed: () {
               final name = nameCtrl.text.trim();
-              final price = double.tryParse(priceCtrl.text.replaceAll(',', '.')) ?? 0.0;
+              final price = parseNumber(priceCtrl.text) ?? 0.0;
               if (name.isEmpty || price <= 0) return;
 
               if (isEditing) {
@@ -82,43 +115,25 @@ class _SettingsViewState extends State<SettingsView> {
         children: [
           // 1. TARIFFE DI DEFAULT
           _buildSectionTitle('Tariffe e Consumi'),
-          Card(
-            elevation: 0,
-            color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.home, color: Colors.green),
-                      SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Ricarica Domestica', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          Text('Prezzo predefinito al kWh', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                        ],
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    width: 80,
-                    child: TextField(
-                      controller: _homePriceCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                      decoration: InputDecoration(
-                        prefixText: '€ ',
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
-                ],
+          ListenableBuilder(
+            listenable: widget.appState,
+            builder: (context, child) => Card(
+              elevation: 0,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              child: ListTile(
+                contentPadding: const EdgeInsets.only(left: 20, right: 8, top: 4, bottom: 4),
+                leading: CircleAvatar(
+                  backgroundColor: Colors.green.withOpacity(0.2),
+                  child: const Icon(Icons.home, color: Colors.green, size: 20),
+                ),
+                title: const Text('Ricarica Casa', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text('${fmtEur(widget.appState.homePrice)}/kWh', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  onPressed: _showHomePriceDialog,
+                ),
+                onTap: _showHomePriceDialog,
               ),
             ),
           ),
@@ -157,7 +172,7 @@ class _SettingsViewState extends State<SettingsView> {
                           child: const Icon(Icons.ev_station, color: Colors.blue, size: 20)
                       ),
                       title: Text(p['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('€ ${(p['defaultPrice'] ?? 0.0).toStringAsFixed(2)}/kWh', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                      subtitle: Text('${fmtEur(p['defaultPrice'] ?? 0.0)}/kWh', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                       trailing: IconButton(
                         icon: const Icon(Icons.edit_outlined, size: 20),
                         onPressed: () => _showProviderDialog(provider: p),
@@ -198,6 +213,3 @@ class _SettingsViewState extends State<SettingsView> {
   }
 }
 
-extension on ColorScheme {
-  Color get surfaceContainerHighest => onInverseSurface;
-}

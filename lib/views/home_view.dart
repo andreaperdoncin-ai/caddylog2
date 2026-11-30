@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:math';
 import '../state/app_state.dart';
+import '../utils/numbers.dart';
 
 class HomeView extends StatefulWidget {
   final AppState appState;
@@ -83,11 +84,11 @@ class _HomeViewState extends State<HomeView> {
               // Riquadri Totali Centrati (3 colonne)
               Row(
                 children: [
-                  Expanded(child: _buildSummaryCard(context, 'Spesa', '€ ${totalMonthCost.toStringAsFixed(0)}', Icons.account_balance_wallet, Theme.of(context).colorScheme.primary)),
+                  Expanded(child: _buildSummaryCard(context, 'Spesa', fmtEur(totalMonthCost, 0), Icons.account_balance_wallet, Theme.of(context).colorScheme.primary)),
                   const SizedBox(width: 8),
-                  Expanded(child: _buildSummaryCard(context, 'Energia', '${totalKwh.toStringAsFixed(0)} kWh', Icons.bolt, Colors.green)),
+                  Expanded(child: _buildSummaryCard(context, 'Energia', '${fmtNum(totalKwh, 0)} kWh', Icons.bolt, Colors.green)),
                   const SizedBox(width: 8),
-                  Expanded(child: _buildSummaryCard(context, 'Benzina', '${fuelLiters.toStringAsFixed(0)} L', Icons.local_gas_station, Colors.orange)),
+                  Expanded(child: _buildSummaryCard(context, 'Benzina', '${fmtNum(fuelLiters, 0)} L', Icons.local_gas_station, Colors.orange)),
                 ],
               ),
               const SizedBox(height: 32),
@@ -95,11 +96,11 @@ class _HomeViewState extends State<HomeView> {
               // Sezione Grafico Costi (Barre)
               const Text('Ripartizione Costi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
-              _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, '€ ${fuelCost.toStringAsFixed(2)}'),
+              _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, fmtEur(fuelCost)),
               const SizedBox(height: 12),
-              _buildHorizontalBar(context, 'Ricarica Pubblica', pubCost, maxCost, Colors.blue, '€ ${pubCost.toStringAsFixed(2)}'),
+              _buildHorizontalBar(context, 'Ricarica Pubblica', pubCost, maxCost, Colors.blue, fmtEur(pubCost)),
               const SizedBox(height: 12),
-              _buildHorizontalBar(context, 'Ricarica Casa', casaCost, maxCost, Colors.green, '€ ${casaCost.toStringAsFixed(2)}'),
+              _buildHorizontalBar(context, 'Ricarica Casa', casaCost, maxCost, Colors.green, fmtEur(casaCost)),
 
               const SizedBox(height: 40),
 
@@ -222,7 +223,7 @@ class _HomeViewState extends State<HomeView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-            Text('${value.toStringAsFixed(1)} kWh', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+            Text('${fmtNum(value, 1)} kWh', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
           ],
         ),
       ],

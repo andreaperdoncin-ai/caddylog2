@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:math';
 import '../state/app_state.dart';
+import '../utils/numbers.dart';
+import '../utils/competenza.dart';
 
 class StatisticsView extends StatefulWidget {
   final AppState appState;
@@ -59,8 +61,11 @@ class _StatisticsViewState extends State<StatisticsView> {
           final fuelCost = fuelRecords.fold(0.0, (sum, r) => sum + ((r['totalCost'] ?? 0.0) as num));
           final totalLiters = fuelRecords.fold(0.0, (sum, r) => sum + ((r['liters'] ?? 0.0) as num));
 
-          final otherRecords = yearRecords.where((r) => r['category'] != 'ricarica' && r['category'] != 'carburante').toList();
-          final otherCost = otherRecords.fold(0.0, (sum, r) => sum + ((r['totalCost'] ?? 0.0) as num));
+          // Altre spese per competenza: assicurazione, bollo ecc. sono ripartite sugli anni
+          // in base ai giorni di validità (si parte da TUTTI i record, non solo da quelli datati nell'anno)
+          final otherCost = widget.appState.records
+              .where((r) => r['category'] != 'ricarica' && r['category'] != 'carburante')
+              .fold(0.0, (sum, r) => sum + quotaCompetenzaAnno(r, _selectedYear));
 
           final totalAnnualCost = electricCost + fuelCost + otherCost;
           final maxCost = max(1.0, max(electricCost, max(fuelCost, otherCost))) * 1.15;
@@ -126,7 +131,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                     const Text('Spesa Totale Annua', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold, fontSize: 16)),
                     const SizedBox(height: 8),
                     // Font size ridotto da 56 a 42
-                    Text('€ ${totalAnnualCost.toStringAsFixed(0)}', style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
+                    Text(fmtEur(totalAnnualCost, 0), style: TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
                   ],
                 ),
               ),
@@ -134,20 +139,20 @@ class _StatisticsViewState extends State<StatisticsView> {
 
               Row(
                 children: [
-                  Expanded(child: _buildInfoCard(context, 'Energia Tot.', '${totalKwh.toStringAsFixed(0)} kWh', Icons.bolt, Colors.green)),
+                  Expanded(child: _buildInfoCard(context, 'Energia Tot.', '${fmtNum(totalKwh, 0)} kWh', Icons.bolt, Colors.green)),
                   const SizedBox(width: 12),
-                  Expanded(child: _buildInfoCard(context, 'Benzina Tot.', '${totalLiters.toStringAsFixed(0)} L', Icons.local_gas_station, Colors.orange)),
+                  Expanded(child: _buildInfoCard(context, 'Benzina Tot.', '${fmtNum(totalLiters, 0)} L', Icons.local_gas_station, Colors.orange)),
                 ],
               ),
               const SizedBox(height: 40),
 
               const Text('Ripartizione Spese Globali', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
-              _buildHorizontalBar(context, 'Gestione e Varie', otherCost, maxCost, Colors.purple, '€ ${otherCost.toStringAsFixed(0)}', icon: Icons.receipt_long),
+              _buildHorizontalBar(context, 'Gestione e Varie', otherCost, maxCost, Colors.purple, fmtEur(otherCost, 0), icon: Icons.receipt_long),
               const SizedBox(height: 16),
-              _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, '€ ${fuelCost.toStringAsFixed(0)}', icon: Icons.local_gas_station),
+              _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, fmtEur(fuelCost, 0), icon: Icons.local_gas_station),
               const SizedBox(height: 16),
-              _buildHorizontalBar(context, 'Elettrico', electricCost, maxCost, Colors.blue, '€ ${electricCost.toStringAsFixed(0)}', icon: Icons.ev_station),
+              _buildHorizontalBar(context, 'Elettrico', electricCost, maxCost, Colors.blue, fmtEur(electricCost, 0), icon: Icons.ev_station),
 
               const SizedBox(height: 48),
 
@@ -317,7 +322,7 @@ class _StatisticsViewState extends State<StatisticsView> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (data[index] > 0)
-                  Text(data[index].toStringAsFixed(0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  Text(fmtNum(data[index], 0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
                 const SizedBox(height: 4),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 600),
@@ -358,7 +363,7 @@ class _StatisticsViewState extends State<StatisticsView> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (total > 0)
-                  Text(total.toStringAsFixed(0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  Text(fmtNum(total, 0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -404,7 +409,7 @@ class _StatisticsViewState extends State<StatisticsView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-            Text('${value.toStringAsFixed(1)} kWh', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+            Text('${fmtNum(value, 1)} kWh', style: const TextStyle(fontSize: 13, color: Colors.grey)),
           ],
         ),
       ],
@@ -447,7 +452,7 @@ class MultiPieChartPainter extends CustomPainter {
         final dy = center.dy + textRadius * sin(textAngle);
 
         final textSpan = TextSpan(
-          text: '${percentage.toStringAsFixed(0)}%',
+          text: '${fmtNum(percentage, 0)}%',
           style: const TextStyle(
               color: Colors.white,
               fontSize: 14,

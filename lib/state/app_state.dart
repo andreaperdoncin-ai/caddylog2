@@ -21,6 +21,9 @@ class AppState extends ChangeNotifier {
 
   DateTime carPurchaseDate = DateTime(2025, 7, 1);
 
+  // Tariffa predefinita della ricarica a casa (€/kWh)
+  double homePrice = 0.40;
+
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   AppState() {
@@ -60,8 +63,13 @@ class AppState extends ChangeNotifier {
         if (data.containsKey('carPurchaseDate') && data['carPurchaseDate'] is Timestamp) {
           carPurchaseDate = (data['carPurchaseDate'] as Timestamp).toDate();
         }
+        if (data['homePrice'] is num) {
+          homePrice = (data['homePrice'] as num).toDouble();
+        }
         notifyListeners();
-      } else {
+      } else if (!doc.metadata.isFromCache) {
+        // Crea la configurazione di default solo se il SERVER conferma che non esiste:
+        // una cache locale vuota (es. avvio offline) non deve sovrascrivere le impostazioni.
         _saveSettingsToFirebase();
       }
     });
@@ -74,6 +82,7 @@ class AppState extends ChangeNotifier {
       'expenseCategories': expenseCategories,
       'providers': providers,
       'carPurchaseDate': Timestamp.fromDate(carPurchaseDate),
+      'homePrice': homePrice,
     });
   }
 
@@ -169,13 +178,19 @@ class AppState extends ChangeNotifier {
     }
   }
   // Aggiorna la tariffa di un gestore esistente
-  void updateProviderPrice(String name, double price) {
+  Future<void> updateProviderPrice(String name, double price) async {
     final index = providers.indexWhere((p) => p['name'] == name);
     if (index >= 0) {
-      providers[index]['defaultPrice'] = price;
+      providers[index] = {...providers[index], 'defaultPrice': price};
       notifyListeners();
-
-      // TODO: Aggiorna su Firebase
+      await _db.collection('caddy_settings').doc('config').set({'providers': providers}, SetOptions(merge: true));
     }
+  }
+
+  // Aggiorna la tariffa predefinita della ricarica a casa
+  Future<void> updateHomePrice(double price) async {
+    homePrice = price;
+    notifyListeners();
+    await _db.collection('caddy_settings').doc('config').set({'homePrice': price}, SetOptions(merge: true));
   }
 }

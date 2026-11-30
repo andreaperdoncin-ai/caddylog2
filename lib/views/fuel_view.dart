@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../state/app_state.dart';
+import '../utils/numbers.dart';
 import '../widgets/add_expense_sheet.dart';
 
 class FuelView extends StatelessWidget {
@@ -109,12 +110,12 @@ class FuelView extends StatelessWidget {
                       backgroundColor: Colors.orange.withOpacity(0.2),
                       child: const Icon(Icons.local_gas_station, color: Colors.orange),
                     ),
-                    title: Text('${liters.toStringAsFixed(2)} Litri', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    title: Text('${fmtNum(liters, 2)} Litri', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     subtitle: Text(
-                        '${DateFormat('dd MMM yyyy', 'it_IT').format(date)}\n€ ${pricePerLiter.toStringAsFixed(3)}/L',
+                        '${DateFormat('dd MMM yyyy', 'it_IT').format(date)}\n${fmtEur(pricePerLiter, 3)}/L',
                         style: const TextStyle(height: 1.4)
                     ),
-                    trailing: Text('€ ${cost.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                    trailing: Text(fmtEur(cost), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
                     onTap: () {
                       showModalBottomSheet(
                         context: context,

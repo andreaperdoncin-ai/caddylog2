@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../state/app_state.dart';
+import '../utils/numbers.dart';
 import '../widgets/add_expense_sheet.dart';
 
 class ElectricView extends StatelessWidget {
@@ -113,10 +114,10 @@ class ElectricView extends StatelessWidget {
                     ),
                     title: Text(provider, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     subtitle: Text(
-                        '${DateFormat('dd MMM yyyy', 'it_IT').format(date)}\n${kwh.toStringAsFixed(1)} kWh',
+                        '${DateFormat('dd MMM yyyy', 'it_IT').format(date)}\n${fmtNum(kwh, 1)} kWh',
                         style: const TextStyle(height: 1.4)
                     ),
-                    trailing: Text('€ ${cost.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                    trailing: Text(fmtEur(cost), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
                     onTap: () {
                       // Cliccando sulla card, riutilizziamo il foglio di inserimento passandogli il record per la modifica
                       showModalBottomSheet(
