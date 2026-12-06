@@ -1,10 +1,10 @@
-# Caddy Log v3.0
+# Caddy Log v3.5
 
 Caddy Log è un'applicazione Flutter progettata per il monitoraggio completo dei costi e dei consumi del proprio veicolo. Supporta la gestione di ricariche elettriche (domestiche e pubbliche), rifornimenti di carburante e altre spese ricorrenti o straordinarie.
 
 ## Caratteristiche Principali
 
--   **Dashboard Mensile (Home)**: Visualizzazione immediata della spesa per energia (elettrico + benzina), kWh e litri del mese selezionato. Il pulsante "+" per inserire una spesa è nella Home.
+-   **Dashboard Mensile (Home)**: Visualizzazione immediata della spesa per energia (elettrico + benzina), kWh e litri del mese selezionato, con ripartizione dei costi (benzina, ricarica pubblica, ricarica casa) e relativi prezzi medi (€/L, €/kWh). Il pulsante "+" per inserire una spesa è nella Home.
 *   **Storico Spese**: Un'unica schermata con filtro Elettrico / Benzina / Altre spese, raggruppata per mese con subtotale.
 *   **Gestione Ricariche Elettriche**:
     *   **Ricarica Casa**: Calcolo basato sulla tariffa domestica impostata.
@@ -14,7 +14,7 @@ Caddy Log è un'applicazione Flutter progettata per il monitoraggio completo dei
     *   **Autostrada**: Inserimento rapido con competenza mensile.
     *   **Assicurazione & Bollo**: Calcolo automatico della scadenza annuale (+1 anno).
     *   **Tagliando**: Logica di intervallo per spalmare i costi tra l'acquisto o il tagliando precedente e quello attuale.
-*   **Statistiche Annuali**: Grafici dettagliati sui trend di consumo, ripartizione delle spese globali (assicurazione, bollo e altre spese con periodo di validità ripartite per competenza) e divisione per gestori pubblici.
+*   **Statistiche Annuali**: Ripartizione delle spese globali (ricarica casa e pubblica separate, con prezzi medi annui €/kWh e €/L), spesa mensile in € per tipo, trend di consumo e divisione per gestori pubblici. Assicurazione, bollo e altre spese con periodo di validità sono ripartite per competenza sia sull'anno sia sui mesi.
 *   **Interfaccia Intuitiva**: Supporto per gesti swipe per la modifica (sinistra -> destra) e l'eliminazione con conferma (destra -> sinistra) dei record. La data di ogni spesa è modificabile (di default è oggi).
 *   **Numeri all'italiana**: Inserimento con virgola o punto, visualizzazione in formato italiano (€ 1.234,50).
 *   **Sincronizzazione Cloud**: Integrazione con Firebase Firestore per la persistenza dei dati in tempo reale.

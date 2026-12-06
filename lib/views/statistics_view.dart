@@ -53,8 +53,14 @@ class _StatisticsViewState extends State<StatisticsView> {
 
           // --- AGGREGAZIONI GLOBALI ---
           final electricRecords = yearRecords.where((r) => r['category'] == 'ricarica').toList();
-          final electricCost = electricRecords.fold(0.0, (sum, r) => sum + ((r['totalCost'] ?? 0.0) as num));
-          final totalKwh = electricRecords.fold(0.0, (sum, r) => sum + ((r['kwh'] ?? 0.0) as num));
+          final pubRecords = electricRecords.where((r) => r['type'] == 'Pubblica');
+          final casaRecords = electricRecords.where((r) => r['type'] != 'Pubblica');
+          final pubCost = pubRecords.fold(0.0, (sum, r) => sum + ((r['totalCost'] ?? 0.0) as num));
+          final casaCost = casaRecords.fold(0.0, (sum, r) => sum + ((r['totalCost'] ?? 0.0) as num));
+          final pubKwh = pubRecords.fold(0.0, (sum, r) => sum + ((r['kwh'] ?? 0.0) as num));
+          final casaKwh = casaRecords.fold(0.0, (sum, r) => sum + ((r['kwh'] ?? 0.0) as num));
+          final electricCost = casaCost + pubCost;
+          final totalKwh = casaKwh + pubKwh;
 
           final fuelRecords = yearRecords.where((r) => r['category'] == 'carburante').toList();
           final fuelCost = fuelRecords.fold(0.0, (sum, r) => sum + ((r['totalCost'] ?? 0.0) as num));
@@ -62,12 +68,13 @@ class _StatisticsViewState extends State<StatisticsView> {
 
           // Altre spese per competenza: assicurazione, bollo ecc. sono ripartite sugli anni
           // in base ai giorni di validità (si parte da TUTTI i record, non solo da quelli datati nell'anno)
-          final otherCost = widget.appState.records
+          final otherRecords = widget.appState.records
               .where((r) => r['category'] != 'ricarica' && r['category'] != 'carburante')
-              .fold(0.0, (sum, r) => sum + quotaCompetenzaAnno(r, _selectedYear));
+              .toList();
+          final otherCost = otherRecords.fold(0.0, (sum, r) => sum + quotaCompetenzaAnno(r, _selectedYear));
 
           final totalAnnualCost = electricCost + fuelCost + otherCost;
-          final maxCost = max(1.0, max(electricCost, max(fuelCost, otherCost))) * 1.15;
+          final maxCost = [1.0, casaCost, pubCost, fuelCost, otherCost].reduce(max) * 1.15;
 
           // --- AGGREGAZIONI MENSILI E SPECIFICHE ---
           List<double> casaKwhPerMonth = List.filled(12, 0.0);
@@ -75,24 +82,36 @@ class _StatisticsViewState extends State<StatisticsView> {
           List<double> litersPerMonth = List.filled(12, 0.0);
           List<double> autostradaPerMonth = List.filled(12, 0.0);
 
+          // Spesa mensile in € per tipo (le altre spese sono ripartite per competenza sui mesi)
+          List<double> casaCostPerMonth = List.filled(12, 0.0);
+          List<double> pubCostPerMonth = List.filled(12, 0.0);
+          List<double> fuelCostPerMonth = List.filled(12, 0.0);
+          List<double> otherCostPerMonth = List.generate(
+              12, (m) => otherRecords.fold(0.0, (sum, r) => sum + quotaCompetenzaMese(r, _selectedYear, m + 1)));
+
           Map<String, double> providerKwh = {};
 
           for (var r in yearRecords) {
             final monthIdx = (r['date'] as DateTime).month - 1;
 
+            final cost = (r['totalCost'] as num?)?.toDouble() ?? 0.0;
+
             if (r['category'] == 'ricarica') {
               final kwh = (r['kwh'] as num?)?.toDouble() ?? 0.0;
               if (r['type'] == 'Pubblica') {
                 pubKwhPerMonth[monthIdx] += kwh;
+                pubCostPerMonth[monthIdx] += cost;
                 final provider = r['provider'] as String? ?? 'Sconosciuto';
                 providerKwh[provider] = (providerKwh[provider] ?? 0.0) + kwh;
               } else {
                 casaKwhPerMonth[monthIdx] += kwh;
+                casaCostPerMonth[monthIdx] += cost;
               }
             } else if (r['category'] == 'carburante') {
               litersPerMonth[monthIdx] += (r['liters'] as num?)?.toDouble() ?? 0.0;
+              fuelCostPerMonth[monthIdx] += cost;
             } else if (r['category'] == 'Autostrada') {
-              autostradaPerMonth[monthIdx] += (r['totalCost'] as num?)?.toDouble() ?? 0.0;
+              autostradaPerMonth[monthIdx] += cost;
             }
           }
 
@@ -147,15 +166,52 @@ class _StatisticsViewState extends State<StatisticsView> {
               const SizedBox(height: 24),
               _buildHorizontalBar(context, 'Gestione e Varie', otherCost, maxCost, Colors.purple, fmtEur(otherCost, 0), icon: Icons.receipt_long),
               const SizedBox(height: 16),
-              _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, fmtEur(fuelCost, 0), icon: Icons.local_gas_station),
+              _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, fmtEur(fuelCost, 0), icon: Icons.local_gas_station,
+                  detail: totalLiters > 0 ? '${fmtNum(totalLiters, 1)} L · media ${fmtEur(fuelCost / totalLiters, 3)}/L' : 'nessun rifornimento'),
               const SizedBox(height: 16),
-              _buildHorizontalBar(context, 'Elettrico', electricCost, maxCost, Colors.blue, fmtEur(electricCost, 0), icon: Icons.ev_station),
+              _buildHorizontalBar(context, 'Ricarica Pubblica', pubCost, maxCost, Colors.blue, fmtEur(pubCost, 0), icon: Icons.ev_station,
+                  detail: pubKwh > 0 ? '${fmtNum(pubKwh, 1)} kWh · media ${fmtEur(pubCost / pubKwh)}/kWh' : 'nessuna ricarica'),
+              const SizedBox(height: 16),
+              _buildHorizontalBar(context, 'Ricarica Casa', casaCost, maxCost, Colors.green, fmtEur(casaCost, 0), icon: Icons.home,
+                  detail: casaKwh > 0 ? '${fmtNum(casaKwh, 1)} kWh · media ${fmtEur(casaCost / casaKwh)}/kWh' : 'nessuna ricarica'),
+              if (totalKwh > 0) ...[
+                const Divider(height: 32),
+                Row(
+                  children: [
+                    const Text("Media elettrico dell'anno", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    const Spacer(),
+                    Text('${fmtEur(electricCost / totalKwh)}/kWh', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ],
+
+              const SizedBox(height: 48),
+
+              const Text('Spesa Mensile (€)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 24),
+              _buildMonthlyStackedBarChart(
+                context,
+                [casaCostPerMonth, pubCostPerMonth, fuelCostPerMonth, otherCostPerMonth],
+                [Colors.green, Colors.blue, Colors.orange, Colors.purple],
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 8,
+                children: [
+                  _buildLegendItem('Casa', Colors.green),
+                  _buildLegendItem('Pubblica', Colors.blue),
+                  _buildLegendItem('Benzina', Colors.orange),
+                  _buildLegendItem('Gestione e Varie', Colors.purple),
+                ],
+              ),
 
               const SizedBox(height: 48),
 
               const Text('Trend Consumo Elettrico (kWh)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 24),
-              _buildMonthlyStackedBarChart(context, casaKwhPerMonth, pubKwhPerMonth, Colors.green, Colors.blue),
+              _buildMonthlyStackedBarChart(context, [casaKwhPerMonth, pubKwhPerMonth], [Colors.green, Colors.blue]),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -255,7 +311,7 @@ class _StatisticsViewState extends State<StatisticsView> {
   }
 
   // Barra Orizzontale
-  Widget _buildHorizontalBar(BuildContext context, String label, double value, double maxValue, Color color, String valueLabel, {IconData? icon}) {
+  Widget _buildHorizontalBar(BuildContext context, String label, double value, double maxValue, Color color, String valueLabel, {IconData? icon, String? detail}) {
     final double percentage = (value / maxValue).clamp(0.0, 1.0);
 
     return Row(
@@ -296,6 +352,10 @@ class _StatisticsViewState extends State<StatisticsView> {
                   },
                 ),
               ),
+              if (detail != null) ...[
+                const SizedBox(height: 4),
+                Text(detail, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              ],
             ],
           ),
         ),
@@ -338,12 +398,10 @@ class _StatisticsViewState extends State<StatisticsView> {
     );
   }
 
-  // Grafico a Barre Verticali (Stacked / Impilato)
-  Widget _buildMonthlyStackedBarChart(BuildContext context, List<double> bottomData, List<double> topData, Color bottomColor, Color topColor) {
-    double maxVal = 1.0;
-    for (int i = 0; i < 12; i++) {
-      maxVal = max(maxVal, bottomData[i] + topData[i]);
-    }
+  // Grafico a Barre Verticali (Stacked / Impilato): [series] dal basso verso l'alto, un colore per serie
+  Widget _buildMonthlyStackedBarChart(BuildContext context, List<List<double>> series, List<Color> colors) {
+    final totals = List.generate(12, (i) => series.fold(0.0, (sum, s) => sum + s[i]));
+    final maxVal = max(1.0, totals.reduce(max));
     const double chartHeight = 150;
 
     return SizedBox(
@@ -351,16 +409,17 @@ class _StatisticsViewState extends State<StatisticsView> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: List.generate(12, (index) {
-          final bHeight = (bottomData[index] / maxVal) * chartHeight;
-          final tHeight = (topData[index] / maxVal) * chartHeight;
-          final total = bottomData[index] + topData[index];
+          final total = totals[index];
 
           return Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (total > 0)
-                  Text(fmtNum(total, 0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(fmtNum(total, 0), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  ),
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -369,8 +428,12 @@ class _StatisticsViewState extends State<StatisticsView> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        AnimatedContainer(duration: const Duration(milliseconds: 600), height: tHeight, color: topColor),
-                        AnimatedContainer(duration: const Duration(milliseconds: 600), height: bHeight, color: bottomColor),
+                        for (int s = series.length - 1; s >= 0; s--)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 600),
+                            height: (series[s][index] / maxVal) * chartHeight,
+                            color: colors[s],
+                          ),
                       ],
                     ),
                   ),
