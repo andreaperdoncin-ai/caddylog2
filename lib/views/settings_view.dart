@@ -188,7 +188,7 @@ class _SettingsViewState extends State<SettingsView> {
           // 3. VERSIONE
           Center(
             child: Text(
-              'Caddy Log v3.5',
+              'Caddy Log v3.6',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,

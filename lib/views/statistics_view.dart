@@ -68,13 +68,16 @@ class _StatisticsViewState extends State<StatisticsView> {
 
           // Altre spese per competenza: assicurazione, bollo ecc. sono ripartite sugli anni
           // in base ai giorni di validità (si parte da TUTTI i record, non solo da quelli datati nell'anno)
+          // L'autostrada ha una voce a sé, separata da "Gestione e Varie"
+          final autostradaRecords = widget.appState.records.where((r) => r['category'] == 'Autostrada').toList();
           final otherRecords = widget.appState.records
-              .where((r) => r['category'] != 'ricarica' && r['category'] != 'carburante')
+              .where((r) => r['category'] != 'ricarica' && r['category'] != 'carburante' && r['category'] != 'Autostrada')
               .toList();
+          final autostradaCost = autostradaRecords.fold(0.0, (sum, r) => sum + quotaCompetenzaAnno(r, _selectedYear));
           final otherCost = otherRecords.fold(0.0, (sum, r) => sum + quotaCompetenzaAnno(r, _selectedYear));
 
-          final totalAnnualCost = electricCost + fuelCost + otherCost;
-          final maxCost = [1.0, casaCost, pubCost, fuelCost, otherCost].reduce(max) * 1.15;
+          final totalAnnualCost = electricCost + fuelCost + autostradaCost + otherCost;
+          final maxCost = [1.0, casaCost, pubCost, fuelCost, autostradaCost, otherCost].reduce(max) * 1.15;
 
           // --- AGGREGAZIONI MENSILI E SPECIFICHE ---
           List<double> casaKwhPerMonth = List.filled(12, 0.0);
@@ -86,6 +89,8 @@ class _StatisticsViewState extends State<StatisticsView> {
           List<double> casaCostPerMonth = List.filled(12, 0.0);
           List<double> pubCostPerMonth = List.filled(12, 0.0);
           List<double> fuelCostPerMonth = List.filled(12, 0.0);
+          List<double> autostradaCostPerMonth = List.generate(
+              12, (m) => autostradaRecords.fold(0.0, (sum, r) => sum + quotaCompetenzaMese(r, _selectedYear, m + 1)));
           List<double> otherCostPerMonth = List.generate(
               12, (m) => otherRecords.fold(0.0, (sum, r) => sum + quotaCompetenzaMese(r, _selectedYear, m + 1)));
 
@@ -130,7 +135,11 @@ class _StatisticsViewState extends State<StatisticsView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _changeYear(-1)),
+                  // Non si va prima dell'anno di ritiro dell'auto
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: _selectedYear <= widget.appState.carPurchaseDate.year ? null : () => _changeYear(-1),
+                  ),
                   Text('$_selectedYear', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
                   IconButton(
                     icon: const Icon(Icons.chevron_right),
@@ -166,6 +175,8 @@ class _StatisticsViewState extends State<StatisticsView> {
               const SizedBox(height: 24),
               _buildHorizontalBar(context, 'Gestione e Varie', otherCost, maxCost, Colors.purple, fmtEur(otherCost, 0), icon: Icons.receipt_long),
               const SizedBox(height: 16),
+              _buildHorizontalBar(context, 'Autostrada', autostradaCost, maxCost, Colors.indigo, fmtEur(autostradaCost, 0), icon: Icons.add_road),
+              const SizedBox(height: 16),
               _buildHorizontalBar(context, 'Benzina', fuelCost, maxCost, Colors.orange, fmtEur(fuelCost, 0), icon: Icons.local_gas_station,
                   detail: totalLiters > 0 ? '${fmtNum(totalLiters, 1)} L · media ${fmtEur(fuelCost / totalLiters, 3)}/L' : 'nessun rifornimento'),
               const SizedBox(height: 16),
@@ -191,8 +202,8 @@ class _StatisticsViewState extends State<StatisticsView> {
               const SizedBox(height: 24),
               _buildMonthlyStackedBarChart(
                 context,
-                [casaCostPerMonth, pubCostPerMonth, fuelCostPerMonth, otherCostPerMonth],
-                [Colors.green, Colors.blue, Colors.orange, Colors.purple],
+                [casaCostPerMonth, pubCostPerMonth, fuelCostPerMonth, autostradaCostPerMonth, otherCostPerMonth],
+                [Colors.green, Colors.blue, Colors.orange, Colors.indigo, Colors.purple],
               ),
               const SizedBox(height: 16),
               Wrap(
@@ -203,6 +214,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                   _buildLegendItem('Casa', Colors.green),
                   _buildLegendItem('Pubblica', Colors.blue),
                   _buildLegendItem('Benzina', Colors.orange),
+                  _buildLegendItem('Autostrada', Colors.indigo),
                   _buildLegendItem('Gestione e Varie', Colors.purple),
                 ],
               ),

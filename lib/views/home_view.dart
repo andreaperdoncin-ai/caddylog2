@@ -66,7 +66,14 @@ class _HomeViewState extends State<HomeView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _changeMonth(-1)),
+                  // Non si va prima del mese di ritiro dell'auto
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: _focusedMonth.year * 12 + _focusedMonth.month <=
+                            widget.appState.carPurchaseDate.year * 12 + widget.appState.carPurchaseDate.month
+                        ? null
+                        : () => _changeMonth(-1),
+                  ),
                   Text(
                     DateFormat('MMMM yyyy', 'it_IT').format(_focusedMonth).toUpperCase(),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
